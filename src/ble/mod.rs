@@ -182,14 +182,14 @@ pub async fn ble_init_run(ble_peri: BlePeri, spawner: Spawner) {
     let sdc = build_sdc(sdc_p, sdc_rng, mpsl, sdc_mem).expect("[ble] Error building SDC");
 
     // Use internal Flash as storage
-    let mut flash = Flash::take(mpsl, ble_peri.nvmc);
+    let flash = Flash::take(mpsl, ble_peri.nvmc);
 
     #[cfg(not(feature = "peripheral"))]
-    crate::ble::central::ble_central_run(sdc, &mut flash, ble_peri.p_04, ble_peri.saadc).await;
+    crate::ble::central::ble_central_run(sdc, flash, ble_peri.p_04, ble_peri.saadc).await;
     #[cfg(feature = "peripheral")]
     crate::ble::peripheral::ble_peripheral_run(
         sdc,
-        &mut flash,
+        flash,
         storage_range(),
         ble_peri.p_04,
         ble_peri.saadc,

@@ -39,7 +39,7 @@ type BleHostResources = HostResources<DefaultPacketPool, CONNECTIONS_MAX, L2CAP_
 /// run ble
 pub async fn ble_central_run<C, S>(
     sdc: C,
-    _storage: &mut S,
+    _storage: S,
     p_04: Peri<'static, P0_04>,
     saadc: Peri<'static, SAADC>,
 ) where

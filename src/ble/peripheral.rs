@@ -5,13 +5,15 @@ use defmt::{error, info, warn};
 use embassy_futures::join::join;
 use embassy_futures::select::{select, select4};
 
+use bt_hci::cmd::le::LeReadLocalSupportedFeatures;
+use bt_hci::controller::ControllerCmdSync;
 use embassy_nrf::{
     Peri,
     peripherals::{P0_04, SAADC},
 };
 use embassy_sync::pubsub::WaitResult;
 use embassy_time::Duration;
-use embedded_storage_async::nor_flash::{ NorFlash};
+use embedded_storage_async::nor_flash::MultiwriteNorFlash;
 use nrf_sdc::Error;
 use sequential_storage::cache::NoCache;
 use sequential_storage::map::{MapConfig, MapStorage, PostcardValue};
@@ -27,15 +29,13 @@ use trouble_host::prelude::{
 use trouble_host::prelude::{AdvertisementParameters, TxPower};
 use trouble_host::prelude::{PhyKind, RequestedConnParams};
 use trouble_host::{Address, BleHostError, Controller, Stack};
-use bt_hci::cmd::le::{LeReadLocalSupportedFeatures};
-use bt_hci::controller::{ ControllerCmdSync};
 use trouble_host::{BondInformation, HostResources};
 
 use crate::battery::Battery;
 use crate::ble::ble_task;
 use crate::ble::get_device_address;
 use crate::ble::services::SPLIT_SERVICE;
-use crate::config::{BLE_NAME, COLS, MATRIX_KEYS_BUFFER,  SPLIT_PERIPHERAL};
+use crate::config::{BLE_NAME, COLS, MATRIX_KEYS_BUFFER, SPLIT_PERIPHERAL};
 use crate::matrix::KeyPos;
 use crate::{BATTERY_LEVEL, MATRIX_KEYS_SPLIT};
 
@@ -57,14 +57,13 @@ impl<'a> PostcardValue<'a> for StoredBondInformation {}
 /// run ble
 pub async fn ble_peripheral_run<C, S>(
     sdc: C,
-    storage: &mut S,
+    storage: S,
     storage_range: Range<u32>,
     p_04: Peri<'static, P0_04>,
     saadc: Peri<'static, SAADC>,
 ) where
-    C: Controller +
-    ControllerCmdSync<LeReadLocalSupportedFeatures>,
-    S: NorFlash,
+    C: Controller + ControllerCmdSync<LeReadLocalSupportedFeatures>,
+    S: MultiwriteNorFlash,
 {
     // ble address
     let address: Address = get_device_address();
@@ -77,10 +76,9 @@ pub async fn ble_peripheral_run<C, S>(
         RESOURCES.init(BleHostResources::new())
     };
 
-    let stack = 
-            trouble_host::new(sdc, resources)
-                .set_random_address(address)
-                .build();
+    let stack = trouble_host::new(sdc, resources)
+        .set_random_address(address)
+        .build();
 
     let mut map_storage =
         MapStorage::<(), _, _>::new(storage, MapConfig::new(storage_range), NoCache::new());
@@ -181,8 +179,8 @@ pub async fn ble_peripheral_run<C, S>(
 }
 
 /// Advertiser task
-async fn advertise_split<'values, 'server, C:Controller>(
-    peripheral: &mut Peripheral<'values,C, DefaultPacketPool>,
+async fn advertise_split<'values, 'server, C: Controller>(
+    peripheral: &mut Peripheral<'values, C, DefaultPacketPool>,
     server: &'server Server<'values>,
 ) -> Result<GattConnection<'values, 'server, DefaultPacketPool>, BleHostError<C::Error>> {
     let mut advertiser_data = [0; 31];
@@ -228,8 +226,8 @@ async fn advertise_split<'values, 'server, C:Controller>(
 
     Ok(gatt_conn)
 }
-async fn advertise_hid<'values, 'server, C:Controller>(
-    peripheral: &mut Peripheral<'values,C, DefaultPacketPool>,
+async fn advertise_hid<'values, 'server, C: Controller>(
+    peripheral: &mut Peripheral<'values, C, DefaultPacketPool>,
     server: &'server Server<'values>,
 ) -> Result<GattConnection<'values, 'server, DefaultPacketPool>, BleHostError<C::Error>> {
     let mut advertiser_data = [0; 31];
@@ -321,13 +319,11 @@ async fn gatt_split_events_handler<'stack, 'server>(
                     GattEvent::Write(event) => {
                         if event.handle() == split_service_registered_keys.handle {
                             event.with_data(|_offset, data| {
-
-
-                            #[cfg(feature = "defmt")]
-                            warn!(
-                                "[split_registered_keys] received offset: {}, data: {:?}",_offset,
-                                data
-                            );
+                                #[cfg(feature = "defmt")]
+                                warn!(
+                                    "[split_registered_keys] received offset: {}, data: {:?}",
+                                    _offset, data
+                                );
                                 // store the central keys in matrix keys
                                 for (index, combined_key) in data.iter().enumerate() {
                                     if *combined_key != 255u8 {
@@ -370,7 +366,7 @@ async fn gatt_split_events_handler<'stack, 'server>(
                                     );
                                 }
                             }
-                                
+
                             });
 
                             #[cfg(feature = "defmt")]
@@ -405,7 +401,7 @@ async fn gatt_split_events_handler<'stack, 'server>(
 }
 
 /// Gatt event handelr task
-async fn gatt_hid_events_handler<'stack, 'server, S: NorFlash>(
+async fn gatt_hid_events_handler<'stack, 'server, S: MultiwriteNorFlash>(
     conn: &GattConnection<'stack, 'server, DefaultPacketPool>,
     server: &'server Server<'_>,
     map_storage: &mut MapStorage<(), S, NoCache>,
@@ -418,15 +414,20 @@ async fn gatt_hid_events_handler<'stack, 'server, S: NorFlash>(
     let _reason = loop {
         match conn.next().await {
             GattConnectionEvent::Disconnected { reason } => break reason,
+            GattConnectionEvent::BondLost => {
+                map_storage
+                    .remove_item(data_buffer, &())
+                    .await
+                    .expect("[gatt] error removing bond info");
+
+                *bond_stored = false;
+            }
             GattConnectionEvent::PairingComplete {
                 security_level: _security_level,
                 bond,
             } => {
                 #[cfg(feature = "defmt")]
                 info!("[gatt] pairing complete: {:?}", _security_level);
-
-                #[cfg(feature = "defmt")]
-                info!("[gatt] ***** bond information: {} *****", bond);
 
                 if let Some(bond_info) = bond {
                     map_storage
@@ -457,21 +458,15 @@ async fn gatt_hid_events_handler<'stack, 'server, S: NorFlash>(
                     }
                     GattEvent::Write(event) => {
                         if event.handle() == hid_service_report_map.handle {
-                                event.with_data(|_offset, _data| {
-                            #[cfg(feature = "defmt")]
-                            info!(
-                                "[gatt] Write Event to HID Characteristic {:?}", _data
-                            );
-                                    
-                                });
+                            event.with_data(|_offset, _data| {
+                                #[cfg(feature = "defmt")]
+                                info!("[gatt] Write Event to HID Characteristic {:?}", _data);
+                            });
                         } else if event.handle() == battery_service_level.handle {
-                                event.with_data(|_offset, _data| {
-                            #[cfg(feature = "defmt")]
-                            info!(
-                                "[gatt] Write Event to Level Characteristic {:?}", _data
-                            );
-                                    
-                                });
+                            event.with_data(|_offset, _data| {
+                                #[cfg(feature = "defmt")]
+                                info!("[gatt] Write Event to Level Characteristic {:?}", _data);
+                            });
                         }
                     }
                     GattEvent::NotAllowed(_event) => {
@@ -504,12 +499,10 @@ async fn gatt_hid_events_handler<'stack, 'server, S: NorFlash>(
 /// Update connection params
 async fn update_conn_params<C>(
     conn: &GattConnection<'_, '_, DefaultPacketPool>,
-    stack: &Stack<'_,C, DefaultPacketPool>,
+    stack: &Stack<'_, C, DefaultPacketPool>,
     params: &RequestedConnParams,
-)
-where 
-    C: Controller +
-    ControllerCmdSync<LeReadLocalSupportedFeatures>
+) where
+    C: Controller + ControllerCmdSync<LeReadLocalSupportedFeatures>,
 {
     match conn.raw().update_connection_params(&stack, params).await {
         Ok(_) => {
@@ -527,11 +520,8 @@ where
 async fn set_conn_params<C>(
     conn: &GattConnection<'_, '_, DefaultPacketPool>,
     stack: &Stack<'_, C, DefaultPacketPool>,
-    
-)
-where 
-    C: Controller +
-    ControllerCmdSync<LeReadLocalSupportedFeatures>
+) where
+    C: Controller + ControllerCmdSync<LeReadLocalSupportedFeatures>,
 {
     delay_ms(5000).await;
 
@@ -613,7 +603,7 @@ async fn hid_kb_service_task<'stack, 'server>(
         if let WaitResult::Message(key_report) = key_report.next_message().await {
             let _n = serialize(&mut buff, &key_report).unwrap();
 
-            match server.hid_service.report.notify(conn, &buff,true).await {
+            match server.hid_service.report.notify(conn, &buff, true).await {
                 Ok(_) => {
                     #[cfg(feature = "defmt")]
                     info!("[notify] input keyboard notified successfully")

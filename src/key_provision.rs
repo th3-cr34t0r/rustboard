@@ -12,6 +12,8 @@ use crate::{
     config::{KEYMAP_COLS, LAYERS, ROWS},
     keycodes::KeyType,
 };
+#[cfg(feature = "peripheral")]
+use heapless::Vec;
 
 #[cfg(feature = "central")]
 use crate::MESSAGE_TO_PERI;
@@ -24,8 +26,6 @@ use crate::{
 };
 use embassy_sync::pubsub::WaitResult;
 use embassy_time::{Duration, Instant};
-use heapless::Vec;
-
 enum OffsetIndex {
     No,
     Yes,
