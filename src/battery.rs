@@ -69,16 +69,11 @@ impl Battery {
         delay_ms(1000).await;
 
         loop {
-            let mut avg_buf = 0;
+            let mut avg_buf = 0u32;
 
             for _i in 0..10 {
                 self.saadc.sample(&mut buf).await;
-
-                if avg_buf != 0 {
-                    avg_buf = (avg_buf + buf[0]) / 2;
-                } else {
-                    avg_buf = buf[0];
-                }
+                avg_buf += buf[0] as u32;
 
                 delay_ms(1000).await;
             }
