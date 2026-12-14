@@ -5,10 +5,10 @@ use embassy_time::Duration;
 pub const BLE_NAME: &str = "Rustboard_RW";
 
 /// Rows per half
-pub const ROWS: usize = 4;
+pub const ROW_CNT: usize = 4;
 
 /// Cols per half
-pub const COLS: usize = 6;
+pub const COL_CNT: usize = 6;
 
 /// KeyMap total Layers
 pub const LAYERS: usize = 2;
@@ -38,7 +38,8 @@ pub const PERI_ADDRESS: [u8; 6] = [0xaf, 0xbf, 0x09, 0xda, 0x0f, 0xd4]; // ROSEW
 //
 //*****************************************************************************************
 #[rustfmt::skip]
-pub fn provide_keymap() -> [[[KC; KEYMAP_COLS]; ROWS]; LAYERS] {
+#[cfg(feature = "dvorak")]
+pub fn provide_keymap() -> [[[KC; KEYMAP_COLS]; ROW_CNT]; LAYERS] {
 
 [
     [
@@ -68,7 +69,7 @@ pub fn provide_keymap() -> [[[KC; KEYMAP_COLS]; ROWS]; LAYERS] {
 ]}
 
 /// Keymap cols
-pub const KEYMAP_COLS: usize = COLS + (SPLIT_PERIPHERAL as usize * COLS);
+pub const KEYMAP_COLS: usize = COL_CNT + (SPLIT_PERIPHERAL as usize * COL_CNT);
 
 /// Size of the registered matrix keys array
 pub const MATRIX_KEYS_BUFFER: usize = 6;
@@ -81,3 +82,12 @@ pub const ENTER_SLEEP_DEBOUNCE: u64 = 600000;
 
 /// Key debounce period
 pub const KEY_DEBOUNCE: Duration = Duration::from_millis(10);
+
+#[cfg(not(feature = "col2row"))]
+pub const P_OUT_CNT: usize = ROW_CNT;
+#[cfg(not(feature = "col2row"))]
+pub const P_IN_CNT: usize = COL_CNT;
+#[cfg(feature = "col2row")]
+pub const P_OUT_CNT: usize = COL_CNT;
+#[cfg(feature = "col2row")]
+pub const P_IN_CNT: usize = ROW_CNT;

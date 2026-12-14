@@ -2,13 +2,13 @@ use crate::keycodes::KC;
 use embassy_time::Duration;
 
 /// Name your keyboard
-pub const BLE_NAME: &str = "Rustboard_BC";
+pub const BLE_NAME: &str = "Rustboard";
 
 /// Rows per half
-pub const ROWS: usize = 4;
+pub const ROW_CNT: usize = 4;
 
 /// Cols per half
-pub const COLS: usize = 5;
+pub const COL_CNT: usize = 5;
 
 /// KeyMap total Layers
 pub const LAYERS: usize = 2;
@@ -17,8 +17,7 @@ pub const LAYERS: usize = 2;
 pub const SPLIT_PERIPHERAL: bool = true;
 
 /// Peripheral address for connecting central to peripheral
-// pub const PERI_ADDRESS: [u8; 6] = [0x0c, 0x4d, 0x2e, 0xb4, 0x1d, 0xfb]; // CREAMY PURPLE
-pub const PERI_ADDRESS: [u8; 6] = [0x83, 0x3e, 0x89, 0x27, 0xe7, 0xf2]; // PCB
+pub const PERI_ADDRESS: [u8; 6] = [0x0c, 0x4d, 0x2e, 0xb4, 0x1d, 0xfb]; // CREAMY PURPLE
 
 //*****************************************************************************************
 // LAYER 0:
@@ -39,7 +38,8 @@ pub const PERI_ADDRESS: [u8; 6] = [0x83, 0x3e, 0x89, 0x27, 0xe7, 0xf2]; // PCB
 //
 //*****************************************************************************************
 #[rustfmt::skip]
-pub fn provide_keymap() -> [[[KC; KEYMAP_COLS]; ROWS]; LAYERS] {
+#[cfg(feature = "dvorak")]
+pub fn provide_keymap() -> [[[KC; KEYMAP_COLS]; ROW_CNT]; LAYERS] {
 
 [
     [
@@ -69,7 +69,7 @@ pub fn provide_keymap() -> [[[KC; KEYMAP_COLS]; ROWS]; LAYERS] {
 ]}
 
 /// Keymap cols
-pub const KEYMAP_COLS: usize = COLS + (SPLIT_PERIPHERAL as usize * COLS);
+pub const KEYMAP_COLS: usize = COL_CNT + (SPLIT_PERIPHERAL as usize * COL_CNT);
 
 /// Size of the registered matrix keys array
 pub const MATRIX_KEYS_BUFFER: usize = 6;
@@ -82,3 +82,12 @@ pub const ENTER_SLEEP_DEBOUNCE: u64 = 600000;
 
 /// Key debounce period
 pub const KEY_DEBOUNCE: Duration = Duration::from_millis(10);
+
+#[cfg(not(feature = "col2row"))]
+pub const P_OUT_CNT: usize = ROW_CNT;
+#[cfg(not(feature = "col2row"))]
+pub const P_IN_CNT: usize = COL_CNT;
+#[cfg(feature = "col2row")]
+pub const P_OUT_CNT: usize = COL_CNT;
+#[cfg(feature = "col2row")]
+pub const P_IN_CNT: usize = ROW_CNT;
