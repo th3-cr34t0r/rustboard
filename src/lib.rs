@@ -8,7 +8,6 @@ pub mod key_provision;
 pub mod keycodes;
 pub mod matrix;
 pub mod peripherals;
-pub mod storage;
 
 use crate::{config::MATRIX_KEYS_BUFFER, matrix::KeyPos};
 use embassy_sync::{
