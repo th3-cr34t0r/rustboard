@@ -35,7 +35,7 @@ use crate::battery::Battery;
 use crate::ble::ble_task;
 use crate::ble::get_device_address;
 use crate::ble::services::SPLIT_SERVICE;
-use crate::config::{BLE_NAME, COLS, MATRIX_KEYS_BUFFER, SPLIT_PERIPHERAL};
+use crate::config::{BLE_NAME, COL_CNT, MATRIX_KEYS_BUFFER, SPLIT_PERIPHERAL};
 use crate::matrix::KeyPos;
 use crate::{BATTERY_LEVEL, MATRIX_KEYS_SPLIT};
 
@@ -327,7 +327,7 @@ async fn gatt_split_events_handler<'stack, 'server>(
                                 // store the central keys in matrix keys
                                 for (index, combined_key) in data.iter().enumerate() {
                                     if *combined_key != 255u8 {
-                                        let col = (combined_key & 0x0f) + COLS as u8;
+                                        let col = (combined_key & 0x0f) + COL_CNT as u8;
                                         let row = combined_key >> 4;
 
                                         matrix_keys_split_local[index] = KeyPos { row, col };
