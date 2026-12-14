@@ -9,7 +9,7 @@ use usbd_hid::descriptor::KeyboardReport;
 use crate::{
     KEY_REPORT, MATRIX_KEYS_SPLIT,
     config::provide_keymap,
-    config::{KEYMAP_COLS, LAYERS, ROWS},
+    config::{KEYMAP_COLS, LAYERS, ROW_CNT},
     keycodes::KeyType,
 };
 #[cfg(feature = "peripheral")]
@@ -28,6 +28,7 @@ use embassy_sync::pubsub::WaitResult;
 use embassy_time::{Duration, Instant};
 enum OffsetIndex {
     No,
+    #[cfg(feature = "peripheral")]
     Yes,
 }
 
@@ -37,7 +38,7 @@ pub struct KeyProvision {
     #[cfg(feature = "peripheral")]
     layer_stack: Vec<u8, 4>,
     #[cfg(feature = "peripheral")]
-    keymap: [[[KC; KEYMAP_COLS]; ROWS]; LAYERS],
+    keymap: [[[KC; KEYMAP_COLS]; ROW_CNT]; LAYERS],
     #[cfg(feature = "peripheral")]
     keyreport: KeyboardReport,
     #[cfg(feature = "central")]
@@ -153,6 +154,7 @@ impl KeyProvision {
     ) {
         let offset = match offset_index {
             OffsetIndex::No => 0,
+            #[cfg(feature = "peripheral")]
             OffsetIndex::Yes => MATRIX_KEYS_BUFFER,
         };
 
