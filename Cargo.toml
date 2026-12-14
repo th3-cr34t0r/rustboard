@@ -19,9 +19,11 @@ defmt = [
     "nrf-sdc/defmt",
     "nrf-sdc/defmt",
 ]
-row2col = []
 col2row = []
+pcb_edition = []
 
+dvorak = []
+qwerty = []
 [dependencies]
 embassy-executor = { version = "0.10", default-features = false, features = ["platform-cortex-m", "executor-thread", "executor-interrupt" ] }
 embassy-time = { version = "0.5.0", default-features = false }
