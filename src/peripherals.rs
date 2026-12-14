@@ -1,6 +1,7 @@
+use crate::config::{COL_CNT, ROW_CNT};
 use embassy_nrf::{
     Peri,
-    gpio::{Input, Level, Output, OutputDrive, Pull},
+    gpio::AnyPin,
     peripherals::{
         NVMC, P0_04, PPI_CH17, PPI_CH18, PPI_CH19, PPI_CH20, PPI_CH21, PPI_CH22, PPI_CH23,
         PPI_CH24, PPI_CH25, PPI_CH26, PPI_CH27, PPI_CH28, PPI_CH29, PPI_CH30, PPI_CH31, RNG, RTC0,
@@ -77,62 +78,30 @@ impl<'a> AppPeri<'a> {
             saadc: p.SAADC,
         };
 
-        #[cfg(not(feature = "col2row"))]
-        {
-            // init rows
-            let rows = [
-                Output::new(p.P0_17, Level::Low, OutputDrive::Standard),
-                Output::new(p.P0_20, Level::Low, OutputDrive::Standard),
-                Output::new(p.P0_22, Level::Low, OutputDrive::Standard),
-                Output::new(p.P0_24, Level::Low, OutputDrive::Standard),
-            ];
+        // init rows
+        let rows: [Peri<'_, AnyPin>; ROW_CNT] = [
+            p.P0_17.into(),
+            p.P0_20.into(),
+            p.P0_22.into(),
+            p.P0_24.into(),
+        ];
 
-            // init cols
-            let cols = [
-                Input::new(p.P0_31, Pull::Down),
-                Input::new(p.P0_29, Pull::Down),
-                Input::new(p.P0_02, Pull::Down),
-                Input::new(p.P1_15, Pull::Down),
-                Input::new(p.P1_13, Pull::Down),
-                // Input::new(p.P1_11, Pull::Down),
-            ];
+        // init cols
+        let cols: [Peri<'_, AnyPin>; COL_CNT] = [
+            p.P0_31.into(),
+            p.P0_29.into(),
+            p.P0_02.into(),
+            p.P1_15.into(),
+            p.P1_13.into(),
+            // p.1_11.into(),
+        ];
 
-            // init matrix
-            let matrix_peri = Matrix::init(rows, cols);
+        // init matrix
+        let matrix_peri = Matrix::init(rows, cols);
 
-            Self {
-                ble_peri,
-                matrix_peri,
-            }
-        }
-
-        #[cfg(feature = "col2row")]
-        {
-            // init cols
-            let cols = [
-                Output::new(p.P0_31, Level::Low, OutputDrive::Standard),
-                Output::new(p.P0_29, Level::Low, OutputDrive::Standard),
-                Output::new(p.P0_02, Level::Low, OutputDrive::Standard),
-                Output::new(p.P1_15, Level::Low, OutputDrive::Standard),
-                Output::new(p.P1_13, Level::Low, OutputDrive::Standard),
-                // Input::new(p.P1_11, Pull::Down),
-            ];
-
-            // init rows
-            let rows = [
-                Input::new(p.P0_17, Pull::Down),
-                Input::new(p.P0_20, Pull::Down),
-                Input::new(p.P0_22, Pull::Down),
-                Input::new(p.P0_24, Pull::Down),
-            ];
-
-            // init matrix
-            let matrix_peri = Matrix::init(rows, cols);
-
-            Self {
-                ble_peri,
-                matrix_peri,
-            }
+        Self {
+            ble_peri,
+            matrix_peri,
         }
     }
 }
